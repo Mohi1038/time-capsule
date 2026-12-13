@@ -23,9 +23,10 @@ import {
 import type { PetCompanion, PetSpecies } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-const TOUR_DONE_PREFIX = "tc-pet-tour-done-v1:";
+const TOUR_DONE_PREFIX = "tc-pet-tour-done-v2:";
 const GUEST_PET_SESSION_KEY = "tc-guest-pet-v1";
 const ALL_SPECIES: PetSpecies[] = ["cat", "bunny", "fox", "puppy", "bird"];
+const PET_SIZE = 54;
 
 interface TourStepDef {
   id: string;
@@ -33,11 +34,12 @@ interface TourStepDef {
   allowCenteredFallback?: boolean;
   pose: PetPose;
   emotion: PetEmotion | null;
-  speech: string;
-  getContent: (matchedSelector: string | null, pet: PetCompanion) => {
+  getContent: (
+    matchedSelector: string | null,
+    pet: PetCompanion
+  ) => {
     title: string;
     body: string;
-    hint?: string;
   };
 }
 
@@ -53,6 +55,12 @@ interface ResolvedStep {
   matchedSelector: string | null;
 }
 
+type TailSide = "left" | "right" | "top" | "bottom";
+
+function clamp(val: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, val));
+}
+
 function buildTourSteps(): TourStepDef[] {
   return [
     {
@@ -61,11 +69,9 @@ function buildTourSteps(): TourStepDef[] {
       allowCenteredFallback: true,
       pose: "happy",
       emotion: "hi",
-      speech: "welcome!",
       getContent: (_matched, pet) => ({
-        title: `welcome — i'm ${pet.name}`,
-        body: "your space is private and protected by post-quantum encryption. i'm one of the little roaming companions — let me show you what each part here does before you pick your own.",
-        hint: "arrow keys navigate · esc closes anytime",
+        title: `hi, i'm ${pet.name}`,
+        body: "your private encrypted space — follow me for a quick look.",
       }),
     },
     {
@@ -73,18 +79,15 @@ function buildTourSteps(): TourStepDef[] {
       selectors: ['[data-tour="quick-capture"]', '[data-tour="empty-setup"]'],
       pose: "idle",
       emotion: "!",
-      speech: "start right here",
       getContent: (matched) =>
         matched === '[data-tour="empty-setup"]'
           ? {
-              title: "make it feel like yours",
-              body: "add your name, a quiet line about this season, and pick a mood theme — midnight, warm paper, soft pastel, monochrome, or your own palette.",
-              hint: "or load sample memories once to see a full world right away.",
+              title: "make it yours",
+              body: "set your name and pick a mood theme anytime.",
             }
           : {
-              title: "today's quick capture",
-              body: "jot down a line from today or drop a 1-tap voicemail right onto today's date in your calendar — no setup required.",
-              hint: "voicemails and notes pin straight to today.",
+              title: "today's capture",
+              body: "jot a note or drop a 1-tap voicemail onto today.",
             },
     },
     {
@@ -96,11 +99,9 @@ function buildTourSteps(): TourStepDef[] {
       ],
       pose: "happy",
       emotion: "♪",
-      speech: "your desk",
       getContent: () => ({
-        title: "write a story or capsule",
-        body: "compose like an editorial page — layer writing, photographs, voicemails, videos, and songs from spotify or apple music across 6 fonts.",
-        hint: "save immediately as a daily journal, or seal it for a future unlock date.",
+        title: "write",
+        body: "blend writing, photos, voicemails & songs — journal or seal for later.",
       }),
     },
     {
@@ -112,10 +113,9 @@ function buildTourSteps(): TourStepDef[] {
       ],
       pose: "idle",
       emotion: "?",
-      speech: "every date",
       getContent: () => ({
-        title: "your living calendar",
-        body: "your entire year in one calm view — see daily notes, recorded voicemails, personal milestones, and upcoming capsule reveal dates together.",
+        title: "calendar",
+        body: "all your daily notes, voicemails, milestones & unlock dates.",
       }),
     },
     {
@@ -127,10 +127,9 @@ function buildTourSteps(): TourStepDef[] {
       ],
       pose: "happy",
       emotion: "!",
-      speech: "your vault",
       getContent: () => ({
-        title: "capsules & archive",
-        body: "browse drafts, daily journals, sealed capsules counting down, and opened keepsakes. sealed capsules stay cryptographically locked until their open date arrives.",
+        title: "capsules",
+        body: "your drafts, journals & sealed envelopes counting down.",
       }),
     },
     {
@@ -139,10 +138,9 @@ function buildTourSteps(): TourStepDef[] {
       allowCenteredFallback: true,
       pose: "blushing",
       emotion: "♥",
-      speech: "shared secrets",
       getContent: () => ({
-        title: "together — shared envelopes",
-        body: "invite a partner, friend, or family member into one shared capsule. each person writes and seals their own private envelope that only opens together on reveal day.",
+        title: "together",
+        body: "seal separate private envelopes with someone until reveal day.",
       }),
     },
     {
@@ -150,10 +148,9 @@ function buildTourSteps(): TourStepDef[] {
       selectors: ['[data-tour="nav-reminders"]'],
       pose: "idle",
       emotion: "!",
-      speech: "when it's time",
       getContent: () => ({
-        title: "quiet reminders",
-        body: "check here when a sealed capsule reaches its unlock date, an invitation arrives, or someone seals their envelope in a shared capsule.",
+        title: "reminders",
+        body: "quiet alerts when a capsule is ready to open.",
       }),
     },
     {
@@ -161,10 +158,9 @@ function buildTourSteps(): TourStepDef[] {
       selectors: ['[data-tour="nav-profile"]', '[data-tour="mobile-profile"]'],
       pose: "idle",
       emotion: "♪",
-      speech: "themes & vault",
       getContent: () => ({
-        title: "you, themes & privacy",
-        body: "tune your paper theme, film grain, default writing font, custom collections, or download a post-quantum signed export. you can replay this guide from here anytime.",
+        title: "you & settings",
+        body: "themes, fonts, privacy — or replay this tour anytime.",
       }),
     },
     {
@@ -173,10 +169,9 @@ function buildTourSteps(): TourStepDef[] {
       allowCenteredFallback: true,
       pose: "happy",
       emotion: "♥",
-      speech: "pick yours!",
-      getContent: (_matched, pet) => ({
-        title: "and finally — choose your companions",
-        body: `tap this paw icon anytime to adopt up to 6 tiny pets (cat, bunny, fox, puppy, or bird) and pick their coat colors. we walk along headlines, hang off edges, chat, and stir drama. i'm ${pet.name}, and i'll disappear now so you can choose your own!`,
+      getContent: () => ({
+        title: "choose your pets",
+        body: "tap this paw to adopt & color your own tiny companions — bye!",
       }),
     },
   ];
@@ -245,6 +240,163 @@ function measureSelector(selector: string | null): SpotlightRect | null {
   };
 }
 
+function computeTourLayout(
+  spot: SpotlightRect | null,
+  vw: number,
+  vh: number
+): {
+  petLeft: number;
+  petTop: number;
+  petFacing: 1 | -1;
+  bubbleLeft: number;
+  bubbleTop: number;
+  bubbleWidth: number;
+  tailSide: TailSide;
+  tailOffset: number;
+} {
+  const bubbleWidth = clamp(268, 220, vw - 24);
+  const estBubbleH = 118;
+  const pad = 12;
+
+  if (!spot) {
+    if (vw >= 540) {
+      const groupWidth = 66 + bubbleWidth;
+      const groupLeft = Math.round((vw - groupWidth) / 2);
+      const petLeft = groupLeft;
+      const petTop = Math.round(vh / 2 - 27);
+      const bubbleLeft = groupLeft + 66;
+      const bubbleTop = Math.round(vh / 2 - estBubbleH / 2);
+      return {
+        petLeft,
+        petTop,
+        petFacing: 1,
+        bubbleLeft,
+        bubbleTop,
+        bubbleWidth,
+        tailSide: "left",
+        tailOffset: clamp(petTop + 26 - bubbleTop - 5, 16, 80),
+      };
+    }
+
+    const petLeft = Math.round(vw / 2 - PET_SIZE / 2);
+    const petTop = Math.round(vh / 2 - 84);
+    const bubbleLeft = Math.round((vw - bubbleWidth) / 2);
+    const bubbleTop = Math.round(vh / 2 - 16);
+    return {
+      petLeft,
+      petTop,
+      petFacing: 1,
+      bubbleLeft,
+      bubbleTop,
+      bubbleWidth,
+      tailSide: "top",
+      tailOffset: clamp(petLeft + 27 - bubbleLeft - 5, 18, bubbleWidth - 28),
+    };
+  }
+
+  // Mobile / compact viewport: stack pet & speech bubble vertically
+  if (vw < 540) {
+    const petLeft = clamp(
+      Math.round(spot.left + spot.width / 2 - PET_SIZE / 2),
+      16,
+      vw - PET_SIZE - 16
+    );
+    const bubbleLeft = clamp(
+      Math.round(spot.left + spot.width / 2 - bubbleWidth / 2),
+      pad,
+      vw - bubbleWidth - pad
+    );
+
+    if (spot.top > vh - 140) {
+      const petTop = Math.max(76, Math.round(spot.top - 66));
+      const bubbleTop = Math.max(58, petTop - estBubbleH - 12);
+      return {
+        petLeft,
+        petTop,
+        petFacing: 1,
+        bubbleLeft,
+        bubbleTop,
+        bubbleWidth,
+        tailSide: "bottom",
+        tailOffset: clamp(petLeft + 27 - bubbleLeft - 5, 18, bubbleWidth - 28),
+      };
+    }
+
+    const petTop = clamp(
+      Math.round(spot.top + spot.height + 12),
+      68,
+      vh - estBubbleH - 80
+    );
+    const bubbleTop = clamp(petTop + 62, 68, vh - estBubbleH - pad);
+    return {
+      petLeft,
+      petTop,
+      petFacing: 1,
+      bubbleLeft,
+      bubbleTop,
+      bubbleWidth,
+      tailSide: "top",
+      tailOffset: clamp(petLeft + 27 - bubbleLeft - 5, 18, bubbleWidth - 28),
+    };
+  }
+
+  // Wide viewport: top bar items — perch pet right below highlighted link/icon
+  if (spot.top < 80) {
+    const petTop = Math.round(spot.top + spot.height + 14);
+    const petLeft = clamp(
+      Math.round(spot.left + spot.width / 2 - PET_SIZE / 2),
+      20,
+      vw - PET_SIZE - 20
+    );
+    const placeBubbleLeft = petLeft > vw * 0.52;
+    const bubbleLeft = placeBubbleLeft
+      ? clamp(petLeft - bubbleWidth - 14, pad, vw - bubbleWidth - pad)
+      : clamp(petLeft + 66, pad, vw - bubbleWidth - pad);
+    const bubbleTop = clamp(petTop - 12, 60, vh - estBubbleH - pad);
+
+    return {
+      petLeft,
+      petTop,
+      petFacing: placeBubbleLeft ? -1 : 1,
+      bubbleLeft,
+      bubbleTop,
+      bubbleWidth,
+      tailSide: placeBubbleLeft ? "right" : "left",
+      tailOffset: clamp(petTop + 26 - bubbleTop - 5, 16, 82),
+    };
+  }
+
+  // Wide viewport: page body sections — pet hops up beside bottom-left (or top-left) edge
+  const spaceBelow = vh - (spot.top + spot.height);
+  let petTop: number;
+  if (spaceBelow >= 135) {
+    petTop = Math.round(spot.top + spot.height + 14);
+  } else if (spot.top >= 150) {
+    petTop = Math.max(66, Math.round(spot.top - 84));
+  } else {
+    petTop = clamp(vh - estBubbleH - 22, 68, vh - 130);
+  }
+
+  const petLeft = clamp(
+    Math.round(spot.left + 10),
+    20,
+    vw - bubbleWidth - 88
+  );
+  const bubbleLeft = clamp(petLeft + 66, pad, vw - bubbleWidth - pad);
+  const bubbleTop = clamp(petTop - 12, 62, vh - estBubbleH - pad);
+
+  return {
+    petLeft,
+    petTop,
+    petFacing: 1,
+    bubbleLeft,
+    bubbleTop,
+    bubbleWidth,
+    tailSide: "left",
+    tailOffset: clamp(petTop + 26 - bubbleTop - 5, 16, 82),
+  };
+}
+
 export function PetGuidedTour() {
   const pathname = usePathname();
   const prefersReduced = useReducedMotion();
@@ -267,15 +419,17 @@ export function PetGuidedTour() {
   const [farewellPoint, setFarewellPoint] = useState<{
     top: number;
     left: number;
+    facing: 1 | -1;
     text: string;
-  }>({ top: 120, left: 120, text: "see you around!" });
+  }>({ top: 120, left: 120, facing: 1, text: "see you around!" });
   const [hopping, setHopping] = useState(false);
+  const [travelFacing, setTravelFacing] = useState<1 | -1 | null>(null);
   const [guidePet, setGuidePet] = useState<PetCompanion | null>(null);
   const [viewport, setViewport] = useState({ w: 1280, h: 800 });
 
-  const popoverRef = useRef<HTMLDivElement | null>(null);
   const primaryBtnRef = useRef<HTMLButtonElement | null>(null);
   const lastReplayHandledRef = useRef(0);
+  const prevPetXRef = useRef<number | null>(null);
   const farewellTimerRef = useRef<number | null>(null);
   const hopTimerRef = useRef<number | null>(null);
 
@@ -308,6 +462,7 @@ export function PetGuidedTour() {
       const chosenPet =
         guestRandomPet ?? readStoredGuestPet() ?? pickRandomFallbackPet();
 
+      prevPetXRef.current = null;
       setGuidePet(chosenPet);
       setSteps(resolved);
       setStepIdx(0);
@@ -318,7 +473,6 @@ export function PetGuidedTour() {
     [allStepDefs, guestRandomPet, pathname, setTourActive, user]
   );
 
-  // Clean timers on unmount
   useEffect(() => {
     return () => {
       if (farewellTimerRef.current) window.clearTimeout(farewellTimerRef.current);
@@ -326,7 +480,7 @@ export function PetGuidedTour() {
     };
   }, []);
 
-  // Auto-start once per newly signed-in / registered user on Home
+  // Auto-start once per real user on Home
   useEffect(() => {
     if (!isRealAccountOnHome || phase !== "idle") return;
     const timer = window.setTimeout(() => {
@@ -346,7 +500,7 @@ export function PetGuidedTour() {
     return () => window.clearTimeout(timer);
   }, [isRealAccountOnHome, replayTourNonce, beginTour]);
 
-  // Stop tour cleanly if user signs out or navigates away
+  // Stop cleanly if signed out or navigated away
   useEffect(() => {
     if (phase === "idle") return;
     if (!user || user.isDemoAccount || pathname !== "/") {
@@ -360,7 +514,7 @@ export function PetGuidedTour() {
 
   const currentStep = steps[stepIdx] ?? null;
 
-  // Scroll target into comfortable band & continuously measure spotlight rect
+  // Scroll target into view & measure spotlight rect
   useEffect(() => {
     if (phase !== "active" || !currentStep) return;
     let cancelled = false;
@@ -378,7 +532,7 @@ export function PetGuidedTour() {
           Boolean(target.closest("header, nav"));
         if (
           !isSticky &&
-          (r.top < 84 || r.bottom > window.innerHeight - 100)
+          (r.top < 84 || r.bottom > window.innerHeight - 120)
         ) {
           target.scrollIntoView({
             behavior: prefersReduced ? "auto" : "smooth",
@@ -412,87 +566,36 @@ export function PetGuidedTour() {
     };
   }, [phase, currentStep, prefersReduced]);
 
-  // Hop animation on step transition & programmatic focus placement per Modern Web Guidance
+  const layout = useMemo(
+    () => computeTourLayout(spot, viewport.w, viewport.h),
+    [spot, viewport.w, viewport.h]
+  );
+
+  // Hop arc & travel direction whenever step / pet coordinates change
   useEffect(() => {
     if (phase !== "active") return;
+    const prevX = prevPetXRef.current;
+    const dx = prevX === null ? 0 : layout.petLeft - prevX;
+    prevPetXRef.current = layout.petLeft;
+
     const startHop = window.setTimeout(() => {
+      if (Math.abs(dx) > 10) {
+        setTravelFacing(dx > 0 ? 1 : -1);
+      }
       setHopping(true);
       primaryBtnRef.current?.focus({ preventScroll: true });
-    }, 20);
+    }, 16);
+
     if (hopTimerRef.current) window.clearTimeout(hopTimerRef.current);
     hopTimerRef.current = window.setTimeout(() => {
       setHopping(false);
-    }, 340);
+      setTravelFacing(null);
+    }, 360);
+
     return () => {
       window.clearTimeout(startHop);
     };
-  }, [phase, stepIdx]);
-
-  // Progressive enhancement: attach native popover="manual" when supported
-  useEffect(() => {
-    const el = popoverRef.current;
-    if (!el) return;
-    const supportsPopover =
-      typeof HTMLElement !== "undefined" &&
-      Object.hasOwn(HTMLElement.prototype, "popover");
-    if (!supportsPopover) return;
-
-    if (phase === "active") {
-      el.setAttribute("popover", "manual");
-      try {
-        if (!el.matches(":popover-open")) {
-          el.showPopover();
-        }
-      } catch {
-        // Ignore if browser rejects showPopover mid-transition
-      }
-      return () => {
-        try {
-          if (el.matches(":popover-open")) {
-            el.hidePopover();
-          }
-        } catch {
-          // Ignore
-        }
-      };
-    }
-  }, [phase]);
-
-  const cardWidth = Math.min(350, Math.max(280, viewport.w - 24));
-  const cardPosition = useMemo(() => {
-    const vw = viewport.w;
-    const vh = viewport.h;
-    const estHeight = 258;
-    const pad = 12;
-
-    if (!spot) {
-      return {
-        top: Math.max(76, Math.round((vh - estHeight) / 2)),
-        left: Math.max(pad, Math.round((vw - cardWidth) / 2)),
-      };
-    }
-
-    const preferredLeft =
-      spot.left + spot.width / 2 - cardWidth / 2;
-    const left = Math.max(pad, Math.min(vw - cardWidth - pad, preferredLeft));
-
-    const spaceBelow = vh - (spot.top + spot.height + 16);
-    const spaceAbove = spot.top - 16;
-
-    let top: number;
-    if (spaceBelow >= estHeight) {
-      top = spot.top + spot.height + 18;
-    } else if (spaceAbove >= estHeight) {
-      top = spot.top - estHeight - 18;
-    } else if (spaceBelow >= spaceAbove) {
-      top = Math.min(vh - estHeight - pad, spot.top + spot.height + 14);
-    } else {
-      top = Math.max(68, spot.top - estHeight - 14);
-    }
-    top = Math.max(68, Math.min(vh - estHeight - pad, Math.round(top)));
-
-    return { top, left: Math.round(left) };
-  }, [spot, viewport, cardWidth]);
+  }, [phase, stepIdx, layout.petLeft]);
 
   const finishTour = useCallback(
     (reason: "done" | "choose" | "skip") => {
@@ -514,8 +617,9 @@ export function PetGuidedTour() {
       }
 
       setFarewellPoint({
-        top: Math.max(62, cardPosition.top - 14),
-        left: Math.min(viewport.w - 92, cardPosition.left + 14),
+        top: layout.petTop,
+        left: layout.petLeft,
+        facing: layout.petFacing,
         text: reason === "choose" ? "have fun choosing!" : "see you around!",
       });
       setPhase("farewell");
@@ -533,13 +637,13 @@ export function PetGuidedTour() {
       prefersReduced,
       setTourActive,
       requestOpenPetMenu,
-      cardPosition.top,
-      cardPosition.left,
-      viewport.w,
+      layout.petTop,
+      layout.petLeft,
+      layout.petFacing,
     ]
   );
 
-  // Keyboard shortcuts during tour
+  // Keyboard shortcuts
   useEffect(() => {
     if (phase !== "active") return;
     const onKey = (e: KeyboardEvent) => {
@@ -572,7 +676,7 @@ export function PetGuidedTour() {
       >
         <motion.div
           initial={{ opacity: 1, y: 0, scale: 1 }}
-          animate={{ opacity: 0, y: -22, scale: 0.72 }}
+          animate={{ opacity: 0, y: -24, scale: 0.7 }}
           transition={{ duration: 0.78, ease: [0.22, 1, 0.36, 1] }}
           className="fixed"
           style={{
@@ -583,11 +687,12 @@ export function PetGuidedTour() {
           <PetSprite
             species={guidePet.species}
             pose="happy"
+            facing={farewellPoint.facing}
             color={guidePet.color}
             emotion="♥"
             speech={farewellPoint.text}
             speechTone="love"
-            size={46}
+            size={PET_SIZE}
           />
         </motion.div>
       </div>
@@ -599,7 +704,8 @@ export function PetGuidedTour() {
   const isFirst = stepIdx === 0;
   const isLast = stepIdx === steps.length - 1;
   const matched =
-    findMatchingSelector(currentStep.def.selectors) ?? currentStep.matchedSelector;
+    findMatchingSelector(currentStep.def.selectors) ??
+    currentStep.matchedSelector;
   const content = currentStep.def.getContent(matched, guidePet);
 
   const cutX = spot ? Math.max(4, spot.left - 8) : 0;
@@ -607,9 +713,27 @@ export function PetGuidedTour() {
   const cutW = spot ? spot.width + 16 : 0;
   const cutH = spot ? spot.height + 16 : 0;
 
+  const tailStyle: React.CSSProperties =
+    layout.tailSide === "left"
+      ? { left: -5, top: layout.tailOffset }
+      : layout.tailSide === "right"
+      ? { right: -5, top: layout.tailOffset }
+      : layout.tailSide === "top"
+      ? { top: -5, left: layout.tailOffset }
+      : { bottom: -5, left: layout.tailOffset };
+
+  const tailBorderClass =
+    layout.tailSide === "left"
+      ? "border-l border-b"
+      : layout.tailSide === "right"
+      ? "border-r border-t"
+      : layout.tailSide === "top"
+      ? "border-l border-t"
+      : "border-r border-b";
+
   return (
     <>
-      {/* Dimming spotlight mask overlay */}
+      {/* Dimming spotlight mask */}
       <svg
         aria-hidden="true"
         className="fixed inset-0 z-[70] w-screen h-screen pointer-events-auto"
@@ -618,7 +742,13 @@ export function PetGuidedTour() {
       >
         <defs>
           <mask id={maskId}>
-            <rect x={0} y={0} width={viewport.w} height={viewport.h} fill="white" />
+            <rect
+              x={0}
+              y={0}
+              width={viewport.w}
+              height={viewport.h}
+              fill="white"
+            />
             {spot && (
               <motion.rect
                 initial={false}
@@ -650,7 +780,7 @@ export function PetGuidedTour() {
         />
       </svg>
 
-      {/* Highlight ring around active target */}
+      {/* Highlight ring around target */}
       {spot && (
         <motion.div
           aria-hidden="true"
@@ -674,76 +804,43 @@ export function PetGuidedTour() {
         />
       )}
 
-      {/* Persistent non-modal guide popover */}
-      <div
-        ref={popoverRef}
+      {/* Compact floating speech bubble next to the pet */}
+      <motion.div
         role="dialog"
         aria-modal="false"
         aria-labelledby={titleId}
         aria-describedby={descId}
-        className="fixed z-[75] rounded-2xl bg-[var(--tc-elevated)] text-[var(--tc-ink)] border border-[var(--tc-hairline-strong)] shadow-[var(--tc-shadow)] p-5 tc-lower"
+        initial={false}
+        animate={{
+          top: layout.bubbleTop,
+          left: layout.bubbleLeft,
+        }}
+        transition={
+          prefersReduced
+            ? { duration: 0 }
+            : { type: "spring", stiffness: 260, damping: 26 }
+        }
+        className="fixed z-[75] rounded-[22px] bg-[color-mix(in_srgb,var(--tc-elevated)_96%,transparent)] backdrop-blur-md text-[var(--tc-ink)] border border-[var(--tc-hairline-strong)] shadow-[var(--tc-shadow)] px-4 py-3 tc-lower"
         style={{
-          position: "fixed",
-          inset: "auto",
-          margin: 0,
-          width: cardWidth,
+          width: layout.bubbleWidth,
           maxWidth: "calc(100vw - 24px)",
-          top: cardPosition.top,
-          left: cardPosition.left,
-          display: "block",
         }}
       >
-        {/* Perched animated random guide pet */}
-        <motion.div
+        {/* Organic speech-bubble pointer diamond aimed at the pet */}
+        <span
           aria-hidden="true"
-          animate={
-            prefersReduced
-              ? undefined
-              : hopping
-              ? { y: -7 }
-              : { y: 0 }
-          }
-          transition={{ type: "spring", stiffness: 380, damping: 20 }}
-          className="absolute -top-9 left-4 pointer-events-none"
-        >
-          <PetSprite
-            species={guidePet.species}
-            pose={hopping && !prefersReduced ? "jumping" : currentStep.def.pose}
-            color={guidePet.color}
-            emotion={currentStep.def.emotion}
-            speech={currentStep.def.speech}
-            speechTone={isLast ? "love" : "neutral"}
-            size={46}
-          />
-        </motion.div>
+          className={cn(
+            "absolute w-2.5 h-2.5 rotate-45 bg-[var(--tc-elevated)] border-[var(--tc-hairline-strong)]",
+            tailBorderClass
+          )}
+          style={tailStyle}
+        />
 
-        <div className="space-y-3.5 pt-1">
-          {/* Top header bar */}
-          <div className="flex items-center justify-between gap-2 text-[11px] text-[var(--tc-muted)]">
-            <span>
-              {guidePet.name} · {guidePet.species} guide
-            </span>
-            <div className="flex items-center gap-3">
-              <span>
-                {stepIdx + 1} / {steps.length}
-              </span>
-              <button
-                type="button"
-                onClick={() => finishTour("skip")}
-                aria-label="skip tour"
-                className="inline-flex items-center gap-1 hover:text-[var(--tc-ink)] cursor-pointer transition-colors"
-              >
-                <span>skip</span>
-                <X className="w-3 h-3" />
-              </button>
-            </div>
-          </div>
-
-          {/* Step title & explanation */}
-          <div className="space-y-1.5">
+        <div className="space-y-2.5">
+          <div className="space-y-0.5">
             <h2
               id={titleId}
-              className="font-serif text-xl leading-snug text-[var(--tc-ink)]"
+              className="font-serif text-lg leading-tight text-[var(--tc-ink)]"
             >
               {content.title}
             </h2>
@@ -753,41 +850,33 @@ export function PetGuidedTour() {
             >
               {content.body}
             </p>
-            {content.hint && (
-              <p className="text-[11px] text-[var(--tc-slate)] pt-0.5">
-                {content.hint}
-              </p>
-            )}
           </div>
 
-          {/* Step indicators + Navigation buttons */}
-          <div className="pt-2 hairline-t flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1" aria-label="tour steps">
-              {steps.map((s, idx) => (
-                <button
-                  key={s.def.id}
-                  type="button"
-                  aria-label={`go to step ${idx + 1}: ${s.def.id}`}
-                  onClick={() => setStepIdx(idx)}
-                  className={cn(
-                    "h-1.5 rounded-full transition-all cursor-pointer",
-                    idx === stepIdx
-                      ? "w-4 bg-[var(--tc-ink)]"
-                      : "w-1.5 bg-[var(--tc-hairline-strong)] hover:bg-[var(--tc-muted)]"
-                  )}
-                />
-              ))}
+          <div className="flex items-center justify-between gap-2 pt-0.5">
+            <div className="flex items-center gap-2.5 text-[11px] text-[var(--tc-slate)]">
+              <span>
+                {stepIdx + 1}/{steps.length}
+              </span>
+              <button
+                type="button"
+                onClick={() => finishTour("skip")}
+                aria-label="skip tour"
+                className="inline-flex items-center gap-0.5 hover:text-[var(--tc-ink)] cursor-pointer transition-colors"
+              >
+                <span>skip</span>
+                <X className="w-2.5 h-2.5" />
+              </button>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               {!isFirst && (
                 <button
                   type="button"
+                  aria-label="previous step"
                   onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs rounded-full hairline text-[var(--tc-muted)] hover:text-[var(--tc-ink)] cursor-pointer transition-colors"
+                  className="p-1.5 rounded-full hairline text-[var(--tc-muted)] hover:text-[var(--tc-ink)] cursor-pointer transition-colors"
                 >
                   <ArrowLeft className="w-3 h-3" />
-                  <span>back</span>
                 </button>
               )}
 
@@ -798,13 +887,13 @@ export function PetGuidedTour() {
                   onClick={() =>
                     setStepIdx((i) => Math.min(steps.length - 1, i + 1))
                   }
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1 text-xs rounded-full bg-[var(--tc-seal)] text-[var(--tc-seal-ink)] hover:opacity-90 cursor-pointer transition-opacity"
+                  className="inline-flex items-center gap-1 px-3 py-1 text-xs rounded-full bg-[var(--tc-seal)] text-[var(--tc-seal-ink)] hover:opacity-90 cursor-pointer transition-opacity"
                 >
                   <span>next</span>
                   <ArrowRight className="w-3 h-3" />
                 </button>
               ) : (
-                <div className="flex items-center gap-1.5">
+                <>
                   <button
                     type="button"
                     onClick={() => finishTour("done")}
@@ -817,17 +906,53 @@ export function PetGuidedTour() {
                     ref={primaryBtnRef}
                     type="button"
                     onClick={() => finishTour("choose")}
-                    className="inline-flex items-center gap-1 px-3.5 py-1 text-xs rounded-full bg-[var(--tc-seal)] text-[var(--tc-seal-ink)] hover:opacity-90 cursor-pointer transition-opacity"
+                    className="inline-flex items-center gap-1 px-3 py-1 text-xs rounded-full bg-[var(--tc-seal)] text-[var(--tc-seal-ink)] hover:opacity-90 cursor-pointer transition-opacity"
                   >
                     <Sparkles className="w-3 h-3" />
                     <span>choose my pet</span>
                   </button>
-                </div>
+                </>
               )}
             </div>
           </div>
         </div>
-      </div>
+      </motion.div>
+
+      {/* Free-moving, unclipped random pet hopping from section to section */}
+      <motion.div
+        aria-hidden="true"
+        initial={false}
+        animate={{
+          top: layout.petTop,
+          left: layout.petLeft,
+        }}
+        transition={
+          prefersReduced
+            ? { duration: 0 }
+            : { type: "spring", stiffness: 230, damping: 22 }
+        }
+        className="fixed z-[80] pointer-events-none"
+      >
+        <motion.div
+          animate={
+            prefersReduced
+              ? undefined
+              : hopping
+              ? { y: -18 }
+              : { y: 0 }
+          }
+          transition={{ type: "spring", stiffness: 360, damping: 18 }}
+        >
+          <PetSprite
+            species={guidePet.species}
+            pose={hopping && !prefersReduced ? "jumping" : currentStep.def.pose}
+            facing={travelFacing ?? layout.petFacing}
+            color={guidePet.color}
+            emotion={currentStep.def.emotion}
+            size={PET_SIZE}
+          />
+        </motion.div>
+      </motion.div>
     </>
   );
 }
