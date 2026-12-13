@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
+import { isDemoUserId, SAMPLE_READ_ONLY_ERROR } from "@/lib/demo";
 import {
   buildCapsuleView,
   isUserCapsuleMember,
@@ -12,6 +13,9 @@ export async function GET() {
   const userId = await getSessionUserId();
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (isDemoUserId(userId)) {
+    return NextResponse.json({ error: SAMPLE_READ_ONLY_ERROR }, { status: 403 });
   }
 
   const db = await readDb();

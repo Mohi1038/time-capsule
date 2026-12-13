@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { PipMascot } from "@/components/mascot/pip-mascot";
+import { useAuth } from "@/components/providers/auth-provider";
 import { EditorialAudioPlayer } from "@/components/ui/editorial-audio-player";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SongCard } from "@/components/ui/song-card";
@@ -40,6 +41,8 @@ export function CapsuleReveal({
   currentUserId,
 }: CapsuleRevealProps) {
   const router = useRouter();
+  const { user } = useAuth();
+  const isSample = Boolean(user?.isDemoAccount);
   const prefersReduced = useReducedMotion();
 
   const [view, setView] = useState<CapsuleView>(initialView);
@@ -276,7 +279,7 @@ export function CapsuleReveal({
                 <span>replay</span>
               </button>
             )}
-          {view.myRole === "owner" && (
+          {view.myRole === "owner" && !isSample && (
             <button
               type="button"
               onClick={() => setConfirmDeleteOpen(true)}
@@ -411,7 +414,7 @@ export function CapsuleReveal({
                   ))}
                 </div>
 
-                {canAddOwnEnvelope && (
+                {canAddOwnEnvelope && !isSample && (
                   <button
                     type="button"
                     onClick={() => setShowContribEditor((v) => !v)}
@@ -424,7 +427,7 @@ export function CapsuleReveal({
                 )}
               </div>
 
-              {view.myRole === "owner" && (
+              {view.myRole === "owner" && !isSample && (
                 <div className="pt-4 hairline-t space-y-3">
                   <h2 className="font-serif text-xl flex items-center gap-2">
                     <Link2 className="w-4 h-4 text-[var(--tc-muted)]" />

@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useTheme } from "@/components/providers/theme-provider";
 import { useAuth } from "@/components/providers/auth-provider";
+import { usePets } from "@/components/pets/pet-context";
 import type { CapsuleView, ThemePreset } from "@/lib/types";
 
 interface CommandPaletteProps {
@@ -34,6 +35,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const router = useRouter();
   const { updateTheme } = useTheme();
   const { user, refresh } = useAuth();
+  const { triggerReplayTour } = usePets();
   const [capsules, setCapsules] = useState<CapsuleView[]>([]);
 
   useEffect(() => {
@@ -66,7 +68,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
 
   const switchTheme = async (preset: ThemePreset) => {
     updateTheme({ preset });
-    if (user) {
+    if (user && !user.isDemoAccount) {
       await fetch("/api/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -147,13 +149,28 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                 <Users className="w-4 h-4 text-[var(--tc-muted)]" />
                 <span>together</span>
               </Command.Item>
-              <Command.Item
-                onSelect={() => go("/profile")}
-                className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm aria-selected:bg-[var(--tc-surface)] cursor-pointer"
-              >
-                <User className="w-4 h-4 text-[var(--tc-muted)]" />
-                <span>you &amp; settings</span>
-              </Command.Item>
+              {!user?.isDemoAccount && (
+                <>
+                  <Command.Item
+                    onSelect={() => go("/profile")}
+                    className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm aria-selected:bg-[var(--tc-surface)] cursor-pointer"
+                  >
+                    <User className="w-4 h-4 text-[var(--tc-muted)]" />
+                    <span>you &amp; settings</span>
+                  </Command.Item>
+                  <Command.Item
+                    onSelect={() => {
+                      onOpenChange(false);
+                      triggerReplayTour();
+                      router.push("/");
+                    }}
+                    className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm aria-selected:bg-[var(--tc-surface)] cursor-pointer"
+                  >
+                    <Compass className="w-4 h-4 text-[var(--tc-accent)]" />
+                    <span>replay pet guide</span>
+                  </Command.Item>
+                </>
+              )}
             </Command.Group>
 
             {capsules.length > 0 && (

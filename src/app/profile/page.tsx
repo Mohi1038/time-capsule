@@ -78,6 +78,7 @@ const PIGMENT_SWATCHES = [
 export default function ProfilePage() {
   const router = useRouter();
   const { user, loading, hasDemoItems, refresh, logout } = useAuth();
+  const { triggerReplayTour } = usePets();
   const { theme, setTheme } = useTheme();
 
   const [displayNameOverride, setDisplayName] = useState<string | null>(null);
@@ -230,6 +231,40 @@ export default function ProfilePage() {
           >
             enter
           </Link>
+        </div>
+      </EditorialShell>
+    );
+  }
+
+  if (user.isDemoAccount) {
+    return (
+      <EditorialShell>
+        <div className="max-w-[680px] mx-auto px-5 sm:px-8 py-20 space-y-5 tc-lower">
+          <h1 className="font-serif text-4xl tracking-tight">
+            this is a sample preview.
+          </h1>
+          <p className="text-sm text-[var(--tc-muted)] leading-relaxed max-w-md">
+            account settings, private themes, post-quantum vault keys, and custom
+            companions belong to your own space.
+          </p>
+          <div className="flex flex-wrap items-center gap-4 pt-2">
+            <button
+              type="button"
+              onClick={async () => {
+                await logout();
+                router.push("/auth");
+              }}
+              className="px-6 py-2.5 text-sm rounded-full bg-[var(--tc-seal)] text-[var(--tc-seal-ink)] hover:opacity-90 transition-opacity cursor-pointer"
+            >
+              create your space
+            </button>
+            <Link
+              href="/"
+              className="text-sm text-[var(--tc-muted)] hover:text-[var(--tc-ink)] underline underline-offset-4"
+            >
+              back to sample
+            </Link>
+          </div>
         </div>
       </EditorialShell>
     );
@@ -676,6 +711,25 @@ export default function ProfilePage() {
               <span className="px-3 py-1 rounded-full text-xs border border-[var(--tc-hairline-strong)] text-[var(--tc-ink)]">
                 active
               </span>
+            </div>
+
+            <div className="py-3.5 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p className="text-sm">guided tour</p>
+                <p className="text-xs text-[var(--tc-muted)]">
+                  let your companion walk through each section of your space again.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  triggerReplayTour();
+                  router.push("/");
+                }}
+                className="px-4 py-1.5 text-xs rounded-full hairline hover:border-[var(--tc-ink)] cursor-pointer"
+              >
+                replay guide
+              </button>
             </div>
 
             <div className="py-3.5 flex flex-wrap items-center justify-between gap-4">

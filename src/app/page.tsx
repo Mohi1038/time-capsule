@@ -93,6 +93,12 @@ export default function HomePage() {
     file: File | Blob,
     filename?: string
   ) => {
+    if (user?.isDemoAccount) {
+      setShowVoicemail(false);
+      setQuickSaved("sample preview is read-only — create your own space to save.");
+      setTimeout(() => setQuickSaved(null), 3200);
+      return;
+    }
     setBusyAction(true);
     try {
       const fd = new FormData();
@@ -139,6 +145,12 @@ export default function HomePage() {
   const handleSaveTodayNote = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!quickNote.trim()) return;
+    if (user?.isDemoAccount) {
+      setQuickNote("");
+      setQuickSaved("sample preview is read-only — create your own space to save.");
+      setTimeout(() => setQuickSaved(null), 3200);
+      return;
+    }
     setBusyAction(true);
     try {
       const res = await fetch("/api/calendar-notes", {
@@ -275,7 +287,7 @@ export default function HomePage() {
     return (
       <EditorialShell>
         <div className="max-w-[680px] mx-auto px-5 sm:px-8 py-14 sm:py-20 space-y-12 tc-lower">
-          <div className="flex items-center justify-between">
+          <div data-tour="home-greeting" className="flex items-center justify-between">
             <div className="space-y-1">
               <h1 className="font-serif text-4xl tracking-tight">
                 hi, {user.displayName}.
@@ -288,7 +300,7 @@ export default function HomePage() {
             <PipMascot state="waking" showWhisper={false} />
           </div>
 
-          <form onSubmit={handleSaveOnboardingIdentity} className="space-y-5">
+          <form data-tour="empty-setup" onSubmit={handleSaveOnboardingIdentity} className="space-y-5">
             <label className="block space-y-1">
               <span className="text-xs text-[var(--tc-muted)]">your name</span>
               <input
@@ -338,6 +350,7 @@ export default function HomePage() {
             <div className="flex flex-wrap items-center gap-4 pt-2">
               <Link
                 href="/compose"
+                data-tour="first-capsule-cta"
                 className="px-6 py-2.5 text-sm rounded-full bg-[var(--tc-seal)] text-[var(--tc-seal-ink)]"
               >
                 write your first capsule
@@ -403,14 +416,19 @@ export default function HomePage() {
     <EditorialShell>
       <div className="max-w-[740px] mx-auto px-5 sm:px-8 py-10 sm:py-14 space-y-12 tc-lower">
         {/* Quiet greeting */}
-        <section className="flex items-center justify-between gap-4">
+        <section data-tour="home-greeting" className="flex items-center justify-between gap-4">
           <div className="space-y-1">
             <h1 className="font-serif text-3xl sm:text-4xl tracking-tight">
-              {getTimeGreeting()}, {user.displayName}.
+              {user.isDemoAccount
+                ? "sample preview."
+                : `${getTimeGreeting()}, ${user.displayName}.`}
             </h1>
             <p className="text-xs text-[var(--tc-muted)]">
-              {formatLongDate(new Date())}
-              {user.intro ? ` — ${user.intro}` : ""}
+              {user.isDemoAccount
+                ? "a glimpse of how daily journals, voicemails, and sealed capsules live together."
+                : `${formatLongDate(new Date())}${
+                    user.intro ? ` — ${user.intro}` : ""
+                  }`}
             </p>
           </div>
           <PipMascot
@@ -420,7 +438,7 @@ export default function HomePage() {
         </section>
 
         {/* Quick inline today capture (story or 1-click voicemail right here) */}
-        <section className="py-5 hairline-t hairline-b space-y-3">
+        <section data-tour="quick-capture" className="py-5 hairline-t hairline-b space-y-3">
           <form onSubmit={handleSaveTodayNote} className="space-y-3">
             <input
               type="text"
@@ -484,7 +502,7 @@ export default function HomePage() {
 
         {/* Featured ready-to-open or next reveal */}
         {featured && (
-          <section className="space-y-4">
+          <section data-tour="featured-capsule" className="space-y-4">
             <p className="text-xs text-[var(--tc-muted)]">
               {featured.capsule.status === "sealed" && featured.isUnlockable
                 ? "ready to open"
@@ -534,7 +552,7 @@ export default function HomePage() {
         )}
 
         {/* Quiet calendar strip */}
-        <section className="pt-4 hairline-t space-y-3">
+        <section data-tour="calendar-strip" className="pt-4 hairline-t space-y-3">
           <div className="flex items-center justify-between text-xs text-[var(--tc-muted)]">
             <span>across your calendar</span>
             <Link href="/calendar" className="hover:text-[var(--tc-ink)]">

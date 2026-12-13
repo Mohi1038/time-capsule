@@ -20,6 +20,7 @@ import {
   DEFAULT_THEME_CONFIG,
 } from "@/lib/types";
 import { DATA_DIR } from "./vault";
+import { DEMO_EMAIL, isDemoUserId } from "@/lib/demo";
 import { signMediaUrl } from "./media-signer";
 import {
   createSupabaseAdminClient,
@@ -304,6 +305,7 @@ export function sanitizeUserProfile(
     },
     pets: Array.isArray(profile.pets) ? profile.pets : [...DEFAULT_PETS],
     petsEnabled: profile.petsEnabled ?? true,
+    isDemoAccount: isDemoUserId(user.id) || user.email === DEMO_EMAIL,
     security: getPqSecurityMetadata(pqKeys),
     avatarUrl,
   };

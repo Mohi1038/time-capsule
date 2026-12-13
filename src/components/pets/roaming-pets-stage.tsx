@@ -303,6 +303,7 @@ export function RoamingPetsStage() {
     bonds,
     gatherNonce,
     dramaNonce,
+    tourActive,
     recordBondUpdate,
     applyExternalBondUpdates,
     addDramaEvent,
@@ -558,7 +559,7 @@ export function RoamingPetsStage() {
 
   // Rescan DOM ledges cleanly on route change, scroll, resize
   useEffect(() => {
-    if (!mounted || activePets.length === 0) return;
+    if (!mounted || tourActive || activePets.length === 0) return;
     const rescan = () => {
       ledgesRef.current = scanViewportLedges();
     };
@@ -572,11 +573,11 @@ export function RoamingPetsStage() {
       window.removeEventListener("resize", rescan);
       window.clearInterval(interval);
     };
-  }, [mounted, pathname, activePets.length]);
+  }, [mounted, tourActive, pathname, activePets.length]);
 
   // Main physics & animation loop
   useEffect(() => {
-    if (!mounted || activePets.length === 0) {
+    if (!mounted || tourActive || activePets.length === 0) {
       Promise.resolve().then(() => setSnapshots([]));
       return;
     }
@@ -1383,9 +1384,9 @@ export function RoamingPetsStage() {
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [mounted, reducedMotion, activePets]);
+  }, [mounted, reducedMotion, activePets, tourActive]);
 
-  if (!mounted || !petsEnabled || snapshots.length === 0) return null;
+  if (!mounted || tourActive || !petsEnabled || snapshots.length === 0) return null;
 
   return (
     <div

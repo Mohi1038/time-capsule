@@ -61,6 +61,7 @@ export interface UserProfile {
   notificationPrefs: NotificationPrefs;
   pets?: PetCompanion[];
   petsEnabled?: boolean;
+  isDemoAccount?: boolean;
   security?: UserSecurityInfo;
   createdAt: string;
 }

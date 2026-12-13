@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
+import { isDemoUserId, SAMPLE_READ_ONLY_ERROR } from "@/lib/demo";
 import { isUserCapsuleMember, mutateDb, readDb } from "@/lib/backend/local-store";
 import type { MilestoneType } from "@/lib/types";
 
@@ -18,6 +19,9 @@ export async function POST(req: NextRequest) {
   const userId = await getSessionUserId();
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (isDemoUserId(userId)) {
+    return NextResponse.json({ error: SAMPLE_READ_ONLY_ERROR }, { status: 403 });
   }
 
   try {

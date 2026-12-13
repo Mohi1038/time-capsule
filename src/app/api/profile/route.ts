@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { clearSessionCookie, getSessionUserId } from "@/lib/auth/session";
+import { isDemoUserId, SAMPLE_READ_ONLY_ERROR } from "@/lib/demo";
 import {
   deleteCapsuleData,
   mutateDb,
@@ -25,6 +26,9 @@ export async function PATCH(req: NextRequest) {
   const userId = await getSessionUserId();
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (isDemoUserId(userId)) {
+    return NextResponse.json({ error: SAMPLE_READ_ONLY_ERROR }, { status: 403 });
   }
 
   try {
@@ -120,6 +124,9 @@ export async function DELETE() {
   const userId = await getSessionUserId();
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (isDemoUserId(userId)) {
+    return NextResponse.json({ error: SAMPLE_READ_ONLY_ERROR }, { status: 403 });
   }
 
   const pathsToDelete = await mutateDb((db) => {

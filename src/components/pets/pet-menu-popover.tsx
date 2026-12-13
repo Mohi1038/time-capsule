@@ -20,6 +20,7 @@ export function PetMenuPopover() {
     pets,
     petsEnabled,
     saving,
+    openMenuNonce,
     setPetsEnabled,
     addPet,
     togglePet,
@@ -40,6 +41,17 @@ export function PetMenuPopover() {
 
   const recentTimerRef = useRef<number | null>(null);
   const pulseTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (openMenuNonce === 0) return;
+    let cancelled = false;
+    Promise.resolve().then(() => {
+      if (!cancelled) setOpen(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [openMenuNonce]);
 
   useEffect(() => {
     return () => {
@@ -85,6 +97,7 @@ export function PetMenuPopover() {
           type="button"
           aria-label="roaming pets"
           title="roaming pets"
+          data-tour="nav-pets"
           className="relative p-1.5 text-[var(--tc-muted)] hover:text-[var(--tc-ink)] transition-colors cursor-pointer"
         >
           <PawPrint className="w-4 h-4" />

@@ -6,9 +6,10 @@ import {
   DEFAULT_THEME_CONFIG,
 } from "@/lib/types";
 import { toLocalDateKey } from "@/lib/utils";
+import { DEMO_EMAIL, DEMO_USER_ID } from "@/lib/demo";
 import { deleteCapsuleData, type LocalDatabase } from "./local-store";
 
-export const DEMO_EMAIL = "demo@timecapsule.local";
+export { DEMO_EMAIL, DEMO_USER_ID };
 export const COLLABORATOR_EMAIL = "maya@timecapsule.local";
 
 function offsetDate(daysFromNow: number, hour = 18): string {
@@ -557,10 +558,10 @@ export function ensureDemoAccount(db: LocalDatabase) {
   let demo = db.users.find((u) => u.email === DEMO_EMAIL);
   if (!demo) {
     demo = {
-      id: "demo-user-elena",
+      id: DEMO_USER_ID,
       email: DEMO_EMAIL,
-      displayName: "elena",
-      intro: "keeping photographs, voicemails, and quiet letters for later.",
+      displayName: "sample",
+      intro: "a quiet preview of how stories, voicemails, and capsules live here.",
       avatarMediaId: null,
       passwordHash: hashPassword(crypto.randomBytes(16).toString("hex")),
       theme: { ...DEFAULT_THEME_CONFIG },
@@ -569,7 +570,15 @@ export function ensureDemoAccount(db: LocalDatabase) {
       createdAt: offsetDate(-160),
     };
     db.users.push(demo);
-    seedDemoWorldForUser(db, demo.id, demo.displayName);
+    seedDemoWorldForUser(db, demo.id, "you");
+  } else {
+    const demoId = demo.id;
+    demo.displayName = "sample";
+    demo.intro =
+      "a quiet preview of how stories, voicemails, and capsules live here.";
+    if (db.capsules.filter((c) => c.ownerId === demoId).length === 0) {
+      seedDemoWorldForUser(db, demoId, "you");
+    }
   }
   return demo;
 }

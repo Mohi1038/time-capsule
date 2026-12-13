@@ -34,19 +34,45 @@ function pickRandomGuestPet(): PetCompanion {
   };
 }
 
+const GUEST_PET_SESSION_KEY = "tc-guest-pet-v1";
 const LOCAL_PETS_PREFIX = "tc-pets-v1:";
 const LOCAL_ENABLED_PREFIX = "tc-pets-enabled-v1:";
 const LOCAL_BONDS_PREFIX = "tc-pet-bonds-v1:";
 const LOCAL_DRAMA_PREFIX = "tc-pet-drama-v1:";
 
+function getOrCreateSessionGuestPet(): PetCompanion {
+  try {
+    const raw = window.sessionStorage.getItem(GUEST_PET_SESSION_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as PetCompanion;
+      if (parsed && parsed.species && parsed.name && parsed.color) {
+        return parsed;
+      }
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  const created = pickRandomGuestPet();
+  try {
+    window.sessionStorage.setItem(GUEST_PET_SESSION_KEY, JSON.stringify(created));
+  } catch {
+    // Ignore storage errors
+  }
+  return created;
+}
+
 interface PetContextValue {
   pets: PetCompanion[];
+  guestRandomPet: PetCompanion | null;
   petsEnabled: boolean;
   bonds: PetBond[];
   dramaLog: PetDramaEvent[];
   saving: boolean;
   gatherNonce: number;
   dramaNonce: number;
+  tourActive: boolean;
+  openMenuNonce: number;
+  replayTourNonce: number;
   setPetsEnabled: (enabled: boolean) => Promise<void>;
   addPet: (input: {
     species: PetSpecies;
@@ -62,16 +88,23 @@ interface PetContextValue {
   addDramaEvent: (event: Omit<PetDramaEvent, "id" | "createdAt">) => void;
   triggerGather: () => void;
   triggerStirDrama: () => void;
+  setTourActive: (active: boolean) => void;
+  requestOpenPetMenu: () => void;
+  triggerReplayTour: () => void;
 }
 
 const PetContext = createContext<PetContextValue>({
   pets: DEFAULT_PETS,
+  guestRandomPet: null,
   petsEnabled: true,
   bonds: [],
   dramaLog: [],
   saving: false,
   gatherNonce: 0,
   dramaNonce: 0,
+  tourActive: false,
+  openMenuNonce: 0,
+  replayTourNonce: 0,
   setPetsEnabled: async () => {},
   addPet: async () => null,
   togglePet: async () => {},
@@ -83,6 +116,9 @@ const PetContext = createContext<PetContextValue>({
   addDramaEvent: () => {},
   triggerGather: () => {},
   triggerStirDrama: () => {},
+  setTourActive: () => {},
+  requestOpenPetMenu: () => {},
+  triggerReplayTour: () => {},
 });
 
 export function PetProvider({ children }: { children: React.ReactNode }) {
@@ -99,12 +135,16 @@ export function PetProvider({ children }: { children: React.ReactNode }) {
   const [saving, setSaving] = useState(false);
   const [gatherNonce, setGatherNonce] = useState(0);
   const [dramaNonce, setDramaNonce] = useState(0);
+  const [tourActive, setTourActive] = useState(false);
+  const [openMenuNonce, setOpenMenuNonce] = useState(0);
+  const [replayTourNonce, setReplayTourNonce] = useState(0);
   const [bondsByPair, setBondsByPair] = useState<Record<string, PetBond>>({});
   const [dramaLog, setDramaLog] = useState<PetDramaEvent[]>([]);
   const saveTimerRef = useRef<number | null>(null);
   const requestSeqRef = useRef(0);
 
-  const storageScope = user?.id ?? "guest";
+  const isGuestOrSample = !user || Boolean(user.isDemoAccount);
+  const storageScope = user && !user.isDemoAccount ? user.id : "guest";
   const petsStorageKey = `${LOCAL_PETS_PREFIX}${storageScope}`;
   const enabledStorageKey = `${LOCAL_ENABLED_PREFIX}${storageScope}`;
   const bondsStorageKey = `${LOCAL_BONDS_PREFIX}${storageScope}`;
@@ -114,8 +154,8 @@ export function PetProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     Promise.resolve().then(() => {
       if (cancelled) return;
-      if (!user) {
-        setGuestRandomPet((prev) => prev ?? pickRandomGuestPet());
+      setGuestRandomPet((prev) => prev ?? getOrCreateSessionGuestPet());
+      if (isGuestOrSample) {
         setBondsByPair({});
         setDramaLog([]);
         return;
@@ -146,24 +186,24 @@ export function PetProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [user, bondsStorageKey, dramaStorageKey]);
+  }, [isGuestOrSample, bondsStorageKey, dramaStorageKey]);
 
   const pets = useMemo(
     () =>
-      user
-        ? optimisticPets ?? user.pets ?? DEFAULT_PETS
+      !isGuestOrSample
+        ? optimisticPets ?? user?.pets ?? DEFAULT_PETS
         : guestRandomPet
         ? [guestRandomPet]
         : [],
-    [user, optimisticPets, guestRandomPet]
+    [isGuestOrSample, user, optimisticPets, guestRandomPet]
   );
-  const petsEnabled = user
-    ? optimisticEnabled ?? user.petsEnabled ?? true
+  const petsEnabled = !isGuestOrSample
+    ? optimisticEnabled ?? user?.petsEnabled ?? true
     : true;
 
   const persist = useCallback(
     async (nextPets: PetCompanion[], nextEnabled: boolean) => {
-      if (!user) return;
+      if (isGuestOrSample) return;
 
       try {
         window.localStorage.setItem(petsStorageKey, JSON.stringify(nextPets));
@@ -198,7 +238,7 @@ export function PetProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [user, refresh, petsStorageKey, enabledStorageKey]
+    [isGuestOrSample, refresh, petsStorageKey, enabledStorageKey]
   );
 
   const setPetsEnabled = useCallback(
@@ -361,15 +401,27 @@ export function PetProvider({ children }: { children: React.ReactNode }) {
     setDramaNonce((n) => n + 1);
   }, []);
 
+  const requestOpenPetMenu = useCallback(() => {
+    setOpenMenuNonce((n) => n + 1);
+  }, []);
+
+  const triggerReplayTour = useCallback(() => {
+    setReplayTourNonce((n) => n + 1);
+  }, []);
+
   const value = useMemo<PetContextValue>(
     () => ({
       pets,
+      guestRandomPet,
       petsEnabled,
       bonds,
       dramaLog,
       saving,
       gatherNonce,
       dramaNonce,
+      tourActive,
+      openMenuNonce,
+      replayTourNonce,
       setPetsEnabled,
       addPet,
       togglePet,
@@ -381,15 +433,22 @@ export function PetProvider({ children }: { children: React.ReactNode }) {
       addDramaEvent,
       triggerGather,
       triggerStirDrama,
+      setTourActive,
+      requestOpenPetMenu,
+      triggerReplayTour,
     }),
     [
       pets,
+      guestRandomPet,
       petsEnabled,
       bonds,
       dramaLog,
       saving,
       gatherNonce,
       dramaNonce,
+      tourActive,
+      openMenuNonce,
+      replayTourNonce,
       setPetsEnabled,
       addPet,
       togglePet,
@@ -401,6 +460,8 @@ export function PetProvider({ children }: { children: React.ReactNode }) {
       addDramaEvent,
       triggerGather,
       triggerStirDrama,
+      requestOpenPetMenu,
+      triggerReplayTour,
     ]
   );
 

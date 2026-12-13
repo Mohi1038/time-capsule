@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import * as Popover from "@radix-ui/react-popover";
 import { Bell, Calendar, Compass, Feather, FolderArchive, User } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
@@ -13,15 +13,17 @@ import type { NotificationItem } from "@/lib/types";
 import { cn, formatShortDate } from "@/lib/utils";
 
 const TOP_LINKS = [
-  { href: "/compose", label: "write" },
-  { href: "/calendar", label: "calendar" },
-  { href: "/capsules", label: "capsules" },
-  { href: "/together", label: "together" },
+  { href: "/compose", label: "write", tourId: "nav-write" },
+  { href: "/calendar", label: "calendar", tourId: "nav-calendar" },
+  { href: "/capsules", label: "capsules", tourId: "nav-capsules" },
+  { href: "/together", label: "together", tourId: "nav-together" },
 ];
 
 export function EditorialShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const { user, unreadCount, refresh } = useAuth();
+  const router = useRouter();
+  const { user, unreadCount, refresh, logout } = useAuth();
+  const isSample = Boolean(user?.isDemoAccount);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -78,6 +80,7 @@ export function EditorialShell({ children }: { children: React.ReactNode }) {
                   <Link
                     key={item.href}
                     href={item.href}
+                    data-tour={item.tourId}
                     className={cn(
                       "text-sm transition-colors",
                       active
@@ -91,7 +94,33 @@ export function EditorialShell({ children }: { children: React.ReactNode }) {
               })}
             </nav>
 
-            {user ? (
+            {user && isSample ? (
+              <div className="flex items-center gap-3">
+                <span className="hidden sm:inline-block px-2.5 py-0.5 text-[11px] rounded-full border border-[var(--tc-hairline-strong)] text-[var(--tc-muted)]">
+                  sample
+                </span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await logout();
+                    router.push("/");
+                  }}
+                  className="text-xs text-[var(--tc-muted)] hover:text-[var(--tc-ink)] transition-colors cursor-pointer"
+                >
+                  exit
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await logout();
+                    router.push("/auth");
+                  }}
+                  className="text-xs sm:text-sm px-3.5 sm:px-4 py-1 rounded-full bg-[var(--tc-seal)] text-[var(--tc-seal-ink)] hover:opacity-90 transition-opacity cursor-pointer"
+                >
+                  create your space
+                </button>
+              </div>
+            ) : user ? (
               <div className="flex items-center gap-3.5">
                 <PetMenuPopover />
                 <Popover.Root open={notifOpen} onOpenChange={setNotifOpen}>
@@ -99,6 +128,7 @@ export function EditorialShell({ children }: { children: React.ReactNode }) {
                     <button
                       type="button"
                       aria-label="notifications"
+                      data-tour="nav-reminders"
                       className="relative p-1.5 text-[var(--tc-muted)] hover:text-[var(--tc-ink)] transition-colors cursor-pointer"
                     >
                       <Bell className="w-4 h-4" />
@@ -169,6 +199,7 @@ export function EditorialShell({ children }: { children: React.ReactNode }) {
                 <Link
                   href="/profile"
                   aria-label="you and settings"
+                  data-tour="nav-profile"
                   className={cn(
                     "w-7 h-7 rounded-full overflow-hidden flex items-center justify-center border transition-colors",
                     pathname.startsWith("/profile")
@@ -202,6 +233,24 @@ export function EditorialShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
+      {user && isSample && (
+        <div className="bg-[var(--tc-elevated)]/75 hairline-b px-6 sm:px-10 py-2 flex flex-wrap items-center justify-between gap-2 text-xs tc-lower">
+          <span className="text-[var(--tc-muted)]">
+            exploring a sample preview — look around freely. settings &amp; saving belong to your own space.
+          </span>
+          <button
+            type="button"
+            onClick={async () => {
+              await logout();
+              router.push("/auth");
+            }}
+            className="text-[var(--tc-ink)] underline underline-offset-4 hover:opacity-80 cursor-pointer shrink-0"
+          >
+            create account →
+          </button>
+        </div>
+      )}
+
       <main className="flex-1">{children}</main>
 
       {/* Mobile bottom bar */}
@@ -219,27 +268,45 @@ export function EditorialShell({ children }: { children: React.ReactNode }) {
           <MobileNavItem
             href="/calendar"
             label="calendar"
+            tourId="mobile-calendar"
             active={pathname.startsWith("/calendar")}
             icon={<Calendar className="w-4 h-4" />}
           />
           <MobileNavItem
             href="/compose"
             label="write"
+            tourId="mobile-write"
             active={pathname.startsWith("/compose")}
             icon={<Feather className="w-4 h-4" />}
           />
           <MobileNavItem
             href="/capsules"
             label="capsules"
+            tourId="mobile-capsules"
             active={pathname.startsWith("/capsules")}
             icon={<FolderArchive className="w-4 h-4" />}
           />
-          <MobileNavItem
-            href="/profile"
-            label="you"
-            active={pathname.startsWith("/profile")}
-            icon={<User className="w-4 h-4" />}
-          />
+          {isSample ? (
+            <button
+              type="button"
+              onClick={async () => {
+                await logout();
+                router.push("/auth");
+              }}
+              className="flex flex-col items-center justify-center gap-0.5 px-2.5 py-1 text-[11px] text-[var(--tc-ink)] cursor-pointer"
+            >
+              <User className="w-4 h-4" />
+              <span>create</span>
+            </button>
+          ) : (
+            <MobileNavItem
+              href="/profile"
+              label="you"
+              tourId="mobile-profile"
+              active={pathname.startsWith("/profile")}
+              icon={<User className="w-4 h-4" />}
+            />
+          )}
         </nav>
       )}
 
@@ -251,17 +318,20 @@ export function EditorialShell({ children }: { children: React.ReactNode }) {
 function MobileNavItem({
   href,
   label,
+  tourId,
   active,
   icon,
 }: {
   href: string;
   label: string;
+  tourId?: string;
   active: boolean;
   icon: React.ReactNode;
 }) {
   return (
     <Link
       href={href}
+      data-tour={tourId}
       className={cn(
         "flex flex-col items-center justify-center gap-0.5 px-2.5 py-1 text-[11px] transition-colors",
         active ? "text-[var(--tc-ink)]" : "text-[var(--tc-muted)]"

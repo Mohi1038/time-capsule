@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionUserId } from "@/lib/auth/session";
+import { isDemoUserId, SAMPLE_READ_ONLY_ERROR } from "@/lib/demo";
 import { mutateDb } from "@/lib/backend/local-store";
 
 export async function DELETE(
@@ -9,6 +10,9 @@ export async function DELETE(
   const userId = await getSessionUserId();
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (isDemoUserId(userId)) {
+    return NextResponse.json({ error: SAMPLE_READ_ONLY_ERROR }, { status: 403 });
   }
 
   const { id, contributorId } = await context.params;
