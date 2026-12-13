@@ -26,12 +26,13 @@ import {
   isSupabaseBackendEnabled,
 } from "@/lib/supabase/client";
 import {
+  canonicalEnvelopeBytes,
   createUserPqKeyBundle,
   getPqSecurityMetadata,
   pqDecryptForMaster,
   pqEncryptForMaster,
   pqSignBytes,
-  pqVerifyBytes,
+  verifyEnvelopeSignature,
   type PqHybridEnvelope,
   type PqSignatureBlock,
   type UserPqKeyBundle,
@@ -108,11 +109,12 @@ function readDbRaw(): LocalDatabase {
       const raw = fs.readFileSync(DB_PATH, "utf8");
       const encrypted = JSON.parse(raw) as EncryptedDbFile;
       if (encrypted?.v === 1 && encrypted.envelope && encrypted.signature) {
-        const envelopeBytes = Buffer.from(
-          JSON.stringify(encrypted.envelope),
-          "utf8"
-        );
-        if (!pqVerifyBytes(envelopeBytes, encrypted.signature.signature)) {
+        if (
+          !verifyEnvelopeSignature(
+            encrypted.envelope,
+            encrypted.signature.signature
+          )
+        ) {
           throw new Error("Post-quantum DB signature verification failed.");
         }
         const plaintext = pqDecryptForMaster(encrypted.envelope, "tc-db-v1");
@@ -148,9 +150,7 @@ function writeDbRaw(db: LocalDatabase) {
   }
   const plaintext = Buffer.from(JSON.stringify(db), "utf8");
   const envelope = pqEncryptForMaster(plaintext, "tc-db-v1");
-  const signature = pqSignBytes(
-    Buffer.from(JSON.stringify(envelope), "utf8")
-  );
+  const signature = pqSignBytes(canonicalEnvelopeBytes(envelope));
   const payload: EncryptedDbFile = { v: 1, envelope, signature };
 
   const tmpPath = `${DB_PATH}.${crypto.randomUUID()}.tmp`;
@@ -190,8 +190,7 @@ async function readSupabaseDb(): Promise<{
 
   const envelope = data.ciphertext_envelope as PqHybridEnvelope;
   const sigBlock = data.pq_signature as PqSignatureBlock;
-  const envelopeBytes = Buffer.from(JSON.stringify(envelope), "utf8");
-  if (!sigBlock?.signature || !pqVerifyBytes(envelopeBytes, sigBlock.signature)) {
+  if (!sigBlock?.signature || !verifyEnvelopeSignature(envelope, sigBlock.signature)) {
     throw new Error("Post-quantum Supabase database signature mismatch.");
   }
 
@@ -216,9 +215,7 @@ async function writeSupabaseDb(
   }
   const plaintext = Buffer.from(JSON.stringify(db), "utf8");
   const envelope = pqEncryptForMaster(plaintext, "tc-db-v1");
-  const signature = pqSignBytes(
-    Buffer.from(JSON.stringify(envelope), "utf8")
-  );
+  const signature = pqSignBytes(canonicalEnvelopeBytes(envelope));
   const nowIso = new Date().toISOString();
 
   if (expectedVersion === null) {

@@ -28,13 +28,24 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  let body: {
+    email?: string;
+    password?: string;
+    displayName?: string;
+    intro?: string;
+  };
   try {
-    const body = (await req.json()) as {
+    body = (await req.json()) as {
       email?: string;
       password?: string;
       displayName?: string;
       intro?: string;
     };
+  } catch {
+    return NextResponse.json({ error: "invalid request body." }, { status: 400 });
+  }
+
+  try {
     const email = (body.email ?? "").trim().toLowerCase();
     const password = body.password ?? "";
     const displayName =
@@ -90,7 +101,11 @@ export async function POST(req: NextRequest) {
 
     await setSessionCookie(result.user.id);
     return NextResponse.json({ user: result.user }, { status: 201 });
-  } catch {
-    return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+  } catch (err) {
+    console.error("Register error:", err);
+    return NextResponse.json(
+      { error: "could not create account right now. please try again." },
+      { status: 500 }
+    );
   }
 }

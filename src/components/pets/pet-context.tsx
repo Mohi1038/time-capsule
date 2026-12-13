@@ -13,7 +13,26 @@ import type { PetCompanion, PetSpecies } from "@/lib/types";
 import type { PetBond, PetDramaEvent } from "@/lib/pets/pet-social";
 import { DEFAULT_PETS } from "@/lib/types";
 import { useAuth } from "@/components/providers/auth-provider";
-import { PET_ACCENT_SWATCHES, PET_SPECIES_META } from "./pet-sprite";
+import { PET_COLOR_OPTIONS, PET_SPECIES_META } from "./pet-sprite";
+
+const GUEST_SPECIES: PetSpecies[] = ["cat", "bunny", "fox", "puppy", "bird"];
+
+function pickRandomGuestPet(): PetCompanion {
+  const species =
+    GUEST_SPECIES[Math.floor(Math.random() * GUEST_SPECIES.length)];
+  const names = PET_SPECIES_META[species].suggestedNames;
+  const name = names[Math.floor(Math.random() * names.length)];
+  const swatch =
+    PET_COLOR_OPTIONS[Math.floor(Math.random() * PET_COLOR_OPTIONS.length)];
+  return {
+    id: `guest-pet-${species}`,
+    name,
+    species,
+    color: swatch.hex,
+    enabled: true,
+    createdAt: "2026-01-01T00:00:00.000Z",
+  };
+}
 
 const LOCAL_PETS_PREFIX = "tc-pets-v1:";
 const LOCAL_ENABLED_PREFIX = "tc-pets-enabled-v1:";
@@ -68,8 +87,9 @@ const PetContext = createContext<PetContextValue>({
 
 export function PetProvider({ children }: { children: React.ReactNode }) {
   const { user, refresh } = useAuth();
-  const [guestPets, setGuestPets] = useState<PetCompanion[]>(DEFAULT_PETS);
-  const [guestEnabled, setGuestEnabled] = useState<boolean>(true);
+  const [guestRandomPet, setGuestRandomPet] = useState<PetCompanion | null>(
+    null
+  );
   const [optimisticPets, setOptimisticPets] = useState<PetCompanion[] | null>(
     null
   );
@@ -94,19 +114,15 @@ export function PetProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
     Promise.resolve().then(() => {
       if (cancelled) return;
+      if (!user) {
+        setGuestRandomPet((prev) => prev ?? pickRandomGuestPet());
+        setBondsByPair({});
+        setDramaLog([]);
+        return;
+      }
       try {
-        const storedPets = window.localStorage.getItem(petsStorageKey);
-        const storedEnabled = window.localStorage.getItem(enabledStorageKey);
         const storedBonds = window.localStorage.getItem(bondsStorageKey);
         const storedDrama = window.localStorage.getItem(dramaStorageKey);
-
-        if (storedPets) {
-          const parsed = JSON.parse(storedPets) as PetCompanion[];
-          setGuestPets(Array.isArray(parsed) ? parsed : DEFAULT_PETS);
-        } else {
-          setGuestPets(DEFAULT_PETS);
-        }
-        setGuestEnabled(storedEnabled !== null ? storedEnabled === "true" : true);
 
         if (storedBonds) {
           const parsedBonds = JSON.parse(storedBonds) as Record<string, PetBond>;
@@ -130,24 +146,30 @@ export function PetProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [petsStorageKey, enabledStorageKey, bondsStorageKey, dramaStorageKey]);
+  }, [user, bondsStorageKey, dramaStorageKey]);
 
-  const pets = optimisticPets ?? user?.pets ?? guestPets;
-  const petsEnabled = optimisticEnabled ?? user?.petsEnabled ?? guestEnabled;
+  const pets = useMemo(
+    () =>
+      user
+        ? optimisticPets ?? user.pets ?? DEFAULT_PETS
+        : guestRandomPet
+        ? [guestRandomPet]
+        : [],
+    [user, optimisticPets, guestRandomPet]
+  );
+  const petsEnabled = user
+    ? optimisticEnabled ?? user.petsEnabled ?? true
+    : true;
 
   const persist = useCallback(
     async (nextPets: PetCompanion[], nextEnabled: boolean) => {
+      if (!user) return;
+
       try {
         window.localStorage.setItem(petsStorageKey, JSON.stringify(nextPets));
         window.localStorage.setItem(enabledStorageKey, String(nextEnabled));
       } catch {
         // Ignore storage errors
-      }
-
-      if (!user) {
-        setGuestPets(nextPets);
-        setGuestEnabled(nextEnabled);
-        return;
       }
 
       setOptimisticPets(nextPets);
@@ -198,7 +220,7 @@ export function PetProvider({ children }: { children: React.ReactNode }) {
         input.name?.trim().toLowerCase().slice(0, 24) || fallbackName;
       const color =
         input.color ||
-        PET_ACCENT_SWATCHES[pets.length % PET_ACCENT_SWATCHES.length];
+        PET_COLOR_OPTIONS[pets.length % PET_COLOR_OPTIONS.length].hex;
 
       const nextPet: PetCompanion = {
         id: `pet-${Date.now().toString(36)}-${Math.random()

@@ -191,15 +191,12 @@ export function EditorialShell({ children }: { children: React.ReactNode }) {
                 </Link>
               </div>
             ) : (
-              <div className="flex items-center gap-3">
-                <PetMenuPopover />
-                <Link
-                  href="/auth"
-                  className="text-sm px-4 py-1 rounded-full bg-[var(--tc-seal)] text-[var(--tc-seal-ink)] hover:opacity-90 transition-opacity"
-                >
-                  enter
-                </Link>
-              </div>
+              <Link
+                href="/auth"
+                className="text-sm px-4 py-1 rounded-full bg-[var(--tc-seal)] text-[var(--tc-seal-ink)] hover:opacity-90 transition-opacity"
+              >
+                enter
+              </Link>
             )}
           </div>
         </div>

@@ -387,6 +387,44 @@ export function pqVerifyBytes(data: Buffer, signatureBase64: string): boolean {
   }
 }
 
+export function canonicalEnvelopeBytes(envelope: PqHybridEnvelope): Buffer {
+  return Buffer.from(
+    [
+      String(envelope.v),
+      envelope.alg,
+      envelope.kemCiphertext,
+      envelope.ephemeralX25519Pub,
+      envelope.iv,
+      envelope.tag,
+      envelope.ciphertext,
+    ].join("|"),
+    "utf8"
+  );
+}
+
+export function verifyEnvelopeSignature(
+  envelope: PqHybridEnvelope,
+  signatureBase64: string
+): boolean {
+  if (pqVerifyBytes(canonicalEnvelopeBytes(envelope), signatureBase64)) {
+    return true;
+  }
+  // Fallback for pre-canonicalized envelopes (reconstruct JS property order)
+  const legacyOrdered = {
+    v: envelope.v,
+    alg: envelope.alg,
+    kemCiphertext: envelope.kemCiphertext,
+    ephemeralX25519Pub: envelope.ephemeralX25519Pub,
+    iv: envelope.iv,
+    tag: envelope.tag,
+    ciphertext: envelope.ciphertext,
+  };
+  return pqVerifyBytes(
+    Buffer.from(JSON.stringify(legacyOrdered), "utf8"),
+    signatureBase64
+  );
+}
+
 export function packPqEnvelope(envelope: PqHybridEnvelope): Buffer {
   const jsonBytes = Buffer.from(JSON.stringify(envelope), "utf8");
   return Buffer.concat([VAULT_MAGIC, jsonBytes]);
